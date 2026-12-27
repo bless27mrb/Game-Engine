@@ -14,9 +14,13 @@ public class MainActivity extends Activity {
     static class CoinGame extends Engine.Scene {
         private final Engine.Body body = new Engine.Body();
         private Engine.Entity player;
-        private int score;
+        private int score, total;
 
         @Override public void start() {
+            score = 0;
+            total = 0;
+            body.vx = body.vy = 0;
+            body.onGround = false;
             wall(0, 600, 800);
             wall(180, 520, 100);
             wall(340, 440, 100);
@@ -38,11 +42,13 @@ public class MainActivity extends Activity {
         }
 
         private void coin(float x, float y) {
+            total++;
             add(new Engine.Entity(x, y, 16, 16)).add(new Engine.Box(Color.YELLOW) {
                 @Override public void update(Engine.Entity e, Engine.Scene s, float dt) {
                     if (e.touches(player)) {
                         s.entities.remove(e);
                         hud = "Coins: " + ++score;
+                        if (score == total) message = "You win!";
                     }
                 }
             });
