@@ -73,6 +73,8 @@ public class Engine extends SurfaceView implements SurfaceHolder.Callback, Runna
         public final Input input = new Input();
         public Entity follow;
         public String hud = "";
+        /** Set this to pause the game and show a message. Tap to restart. */
+        public String message;
         public Entity add(Entity e) { entities.add(e); return e; }
         public abstract void start();
         public void update(float dt) {}
@@ -80,7 +82,7 @@ public class Engine extends SurfaceView implements SurfaceHolder.Callback, Runna
 
     private final Scene scene;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private volatile boolean running;
+    private volatile boolean running, restart;
     private Thread thread;
 
     public Engine(Context context, Scene scene) {
@@ -109,9 +111,18 @@ public class Engine extends SurfaceView implements SurfaceHolder.Callback, Runna
             long now = System.nanoTime();
             float dt = Math.min((now - last) / 1e9f, 1 / 30f);
             last = now;
-            for (Entity e : new ArrayList<>(scene.entities))
-                for (Component part : e.parts) part.update(e, scene, dt);
-            scene.update(dt);
+            if (restart) {
+                restart = false;
+                scene.entities.clear();
+                scene.follow = null;
+                scene.message = null;
+                scene.start();
+            }
+            if (scene.message == null) {
+                for (Entity e : new ArrayList<>(scene.entities))
+                    for (Component part : e.parts) part.update(e, scene, dt);
+                scene.update(dt);
+            }
             render();
         }
     }
@@ -135,16 +146,38 @@ public class Engine extends SurfaceView implements SurfaceHolder.Callback, Runna
         paint.setColor(Color.WHITE);
         paint.setTextSize(18);
         c.drawText(scene.hud, 12, 30, paint);
-        c.drawText("LEFT", 36, viewH - 50, paint);
-        c.drawText("RIGHT", 154, viewH - 50, paint);
-        c.drawText("JUMP", 276, viewH - 50, paint);
+        button(c, 0, "LEFT", scene.input.left, viewH);
+        button(c, 1, "RIGHT", scene.input.right, viewH);
+        button(c, 2, "JUMP", scene.input.jump, viewH);
+
+        if (scene.message != null) {
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setColor(Color.WHITE);
+            paint.setTextSize(42);
+            c.drawText(scene.message, 180, viewH * 0.3f, paint);
+            paint.setTextSize(20);
+            c.drawText("Tap to play again", 180, viewH * 0.3f + 36, paint);
+            paint.setTextAlign(Paint.Align.LEFT);
+        }
         c.restore();
         getHolder().unlockCanvasAndPost(c);
+    }
+
+    private void button(Canvas c, int i, String label, boolean pressed, float viewH) {
+        float x = i * 120 + 8;
+        paint.setColor(pressed ? Color.rgb(255, 122, 144) : Color.rgb(70, 64, 130));
+        c.drawRoundRect(x, viewH - 100, x + 104, viewH - 20, 16, 16, paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextSize(18);
+        paint.setTextAlign(Paint.Align.CENTER);
+        c.drawText(label, x + 52, viewH - 54, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
     }
 
     @Override public boolean onTouchEvent(MotionEvent ev) {
         boolean left = false, right = false, jump = false;
         int action = ev.getActionMasked();
+        if (scene.message != null && action == MotionEvent.ACTION_DOWN) restart = true;
         for (int i = 0; i < ev.getPointerCount(); i++) {
             boolean lifted = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
                     || (action == MotionEvent.ACTION_POINTER_UP && i == ev.getActionIndex());
